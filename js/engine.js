@@ -8,7 +8,7 @@
  * Assim a animação nunca fica um quadro atrás da rolagem e nenhum assinante lê layout por quadro.
  *
  * Motores: Lenis oficial (desktop) → fallback local suave (se o Lenis não carregar)
- *          → rolagem nativa no toque.
+ *          → rolagem nativa (touch).
  *
  * API: GV.onFrame(fn(t,y))  GV.onMeasure(fn(info))  GV.invalidate()
  *      GV.scrollTo(alvo,{offset,duration})  GV.docTop(el)  GV.limit()  GV.engine()  GV.stats
@@ -94,7 +94,7 @@
     }
     if (withWheel) win.addEventListener('wheel', onWheel, { passive: false });
     // Teclado/arraste de barra: qualquer outro input também interrompe o salto.
-    const cancel = () => { tween = null; };
+    const cancel = () => { tween = null; cur = target = win.scrollY; };
     win.addEventListener('touchstart', cancel, { passive: true });
     win.addEventListener('keydown', cancel, { passive: true });
 
@@ -110,6 +110,7 @@
           if (p >= 1) { const done = tween.done; tween = null; if (done) done(); }
           return;
         }
+        if (!withWheel) { cur = target = win.scrollY; return; }
         const d = target - cur;
         if (Math.abs(d) < .25) {
           if (d !== 0) put(target);

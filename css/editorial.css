@@ -29,13 +29,8 @@
   top:clamp(4px,2vw,24px); left:50%; width:max-content;
   font-family:var(--ed-display); font-weight:900; font-size:clamp(70px,19.8vw,310px);
   letter-spacing:-.028em; line-height:1; white-space:nowrap; color:var(--wine);
-  opacity:0; transform:translate3d(-50%, 44px, 0);
-  transition:opacity 1.6s cubic-bezier(.16,1,.3,1), transform 1.8s cubic-bezier(.16,1,.3,1);
-  will-change:transform,opacity; /* a deriva por rolagem usa a propriedade `translate`, sem transição (js/editorial.js) */
-}
-.editorial-opening .editorial-word.is-in-view {
-  opacity:.092;
-  transform:translate3d(-50%, 0, 0);
+  opacity:.092; transform:translate3d(-50%, 0, 0);
+  transition:none;
 }
 .editorial-index,.statement-top.editorial-index {
   position:relative; z-index:1; display:flex; align-items:center; justify-content:flex-start;

@@ -1,233 +1,189 @@
-/**
- * Gusthaf Versailles — Arquivo Vivo · Motion v6 (v39)
- *
- * Toda a coreografia por rolagem roda no relógio único do GV (js/engine.js):
- *  • a geometria é medida UMA vez (e sempre que algo muda de tamanho), nunca por quadro;
- *  • por quadro só há aritmética + escritas de transform/opacity/translate, que o navegador
- *    resolve no compositor, sem layout e sem repintar;
- *  • nenhuma custom property em contêineres (elas invalidam o estilo da subárvore inteira);
- *  • os reveals usam apenas opacity + transform (nada de clip-path) e têm escalonamento.
+/** Arquivo Vivo — coreografia contínua e reversível.
+ * O motor GV mede a geometria fora da rotina de pintura. Todas as animações
+ * usam o mesmo relógio, progresso de rolagem e interpolação dependente do tempo.
  */
 (() => {
   'use strict';
-  const d = document, win = window, body = d.body, root = d.documentElement, GV = win.GV;
-  const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-  const lerp = (a, b, t) => a + (b - a) * t;
-  body.classList.add('motion-js');
+  const d = document, w = window, body = d.body, root = d.documentElement, GV = w.GV;
   if (!GV) { root.classList.remove('gv-pre'); return; }
+  const $ = s => d.querySelector(s), $$ = s => [...d.querySelectorAll(s)];
+  const clamp = x => Math.max(0, Math.min(1, x));
+  const ease = p => 1 - Math.pow(1 - p, 3);
+  const lerp = (a,b,p) => a+(b-a)*p;
+  const smooth = (current,target,dt,tau) => Math.abs(current-target)<.001 ? target : current+(target-current)*(1-Math.exp(-dt/tau));
+  const px = x => x.toFixed(2)+'px';
+  const frame = $('#motion-gallery-frame'), stage = $('#motion-gallery'), track = $('#gallery-track');
+  const fraction = $('#gallery-fraction'), meter = $('#gallery-meter-progress');
+  const panels = $$('.gallery-panel').map(el => ({el,media:el.querySelector('.gallery-media'),copy:el.querySelector('.gallery-copy-bottom'),ghost:el.querySelector('.gallery-initial'),last:null}));
+  const hero = $('.hero'), heroTitle = $('.hero h1'), heroField = $('.hero-mark-field');
+  const outro = $('.outro'), outroArt = $('.outro-graphic');
+  const headingSelector = '#statement-heading, #method-heading, #works-heading, #outro-heading, .statement-philosophy blockquote';
+  const blockSelector = '.editorial-index, .editorial-metadata, .editorial-deck, .about-unified-copy, .statement-philosophy .philosophy-kicker, .statement-philosophy p, .method-steps details, .project-scope, .work-dossier, .outro-meta, .outro-center > p';
+  const headings = $$(headingSelector).map(el=>({el,source:null,lines:[],width:0}));
+  const blocks = $$(blockSelector).map(el=>({el,top:0,height:0,p:null,painted:null,warm:false}));
+  const words = $$('.editorial-word').map(el=>({el,top:0,height:0,p:null,painted:null}));
+  let rebuild = true, lastWidth = 0, lastTime = 0, lastGallery = null, lastFocused = -1, lastHero = -1, lastOutro = -1, lastHeader = null;
+  let geo = {vh:1,limit:0,galleryTop:0,travel:0,sticky:0,heroTop:0,heroH:1,outroTop:0,outroH:1};
 
-  const header = d.querySelector('.site-header');
-  const frame = d.getElementById('motion-gallery-frame');
-  const stage = d.getElementById('motion-gallery');
-  const track = d.getElementById('gallery-track');
-  const fraction = d.getElementById('gallery-fraction');
-  const meter = d.getElementById('gallery-meter-progress');
-  const panels = [...d.querySelectorAll('.gallery-panel')];
-  const panelFx = panels.map(p => ({
-    media: p.querySelector('.gallery-media'),
-    copy: p.querySelector('.gallery-copy-bottom'),
-    ghost: p.querySelector('.gallery-initial'),
-    key: null
-  }));
-  const hero = d.querySelector('.hero');
-  const heroTitle = d.querySelector('.hero h1');
-  const heroField = d.querySelector('.hero-mark-field');
-  const outro = d.querySelector('.outro');
-  const outroArt = d.querySelector('.outro-graphic');
-
-  /* ───────── Abertura ─────────
-     Só começa quando as fontes estão prontas (ou após 1,2 s): sem troca de fonte no meio da animação.
-     O estado inicial escondido (html.gv-pre) é removido no MESMO quadro em que a animação começa,
-     então não existe o "pisca" de conteúdo visível → oculto → animado. */
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  function fontsReady() {
-    if (!d.fonts || !d.fonts.load) return Promise.resolve();
-    const specs = ['400 64px Anton', '700 16px "Barlow Condensed"', '400 16px "DM Sans"'];
-    return Promise.race([Promise.all(specs.map(s => d.fonts.load(s).catch(() => {}))), wait(1200)]);
-  }
-  function startIntro() {
-    root.classList.remove('gv-pre');
-    body.classList.add('motion-intro-running');
-    setTimeout(() => body.classList.add('motion-intro-finished'), 2200);
-  }
-  fontsReady().then(() => requestAnimationFrame(() => requestAnimationFrame(startIntro)));
-
-  /* ───────── Reveals ───────── */
-  const REVEAL = '.section-masthead, .work-annotation, .work-pair-item, .method-intro, .method-steps details, ' +
-    '.outro-meta, .outro-center > p, .outro-center > h2, ' +
-    '.statement-top > span, .statement-body h2, .statement-aside, .statement-bottom';
-  // Entrada única para desktop e toque. As posições são medidas junto à galeria,
-  // sem getBoundingClientRect durante a rolagem nem espera de um polling.
-  const revealItems = [];
-  let firstRevealFrame = true;
-
-  function finishReveal(el) {
-    el.classList.add('motion-done');
-    el.classList.remove('motion-warm', 'motion-prime');
-    el.style.transitionDelay = '';
-  }
-  function startReveal(item, instant = false) {
-    const { el, delay } = item;
-    item.state = 'done';
-    if (instant) {
-      el.classList.add('motion-in-view');
-      finishReveal(el);
-      return;
-    }
-    if (delay) el.style.transitionDelay = delay + 'ms';
-    el.classList.add('motion-in-view');
-    let timer = 0;
-    const done = ev => {
-      if (ev && (ev.target !== el || ev.propertyName !== 'transform')) return;
-      el.removeEventListener('transitionend', done);
-      clearTimeout(timer);
-      finishReveal(el);
-    };
-    el.addEventListener('transitionend', done);
-    timer = setTimeout(done, delay + 2000);
-  }
-  function configureReveals() {
-    for (const el of d.querySelectorAll(REVEAL)) {
-      if (!el.getClientRects().length) continue;
-      el.classList.add('motion-reveal', 'motion-prime');
-      revealItems.push({ el, top: 0, h: 0, state: 'waiting', delay: 0, warm: false });
-    }
-  }
-  function measureReveals() {
-    for (const item of revealItems) {
-      if (item.state === 'done') continue;
-      item.top = GV.docTop(item.el);
-      item.h = item.el.offsetHeight;
-    }
-  }
-  function renderReveals(y, vh) {
-    const hits = [];
-    for (const item of revealItems) {
-      if (item.state === 'done') continue;
-      if (item.state === 'queued') { startReveal(item); continue; }
-      const top = item.top - y;
-      if (firstRevealFrame && top + item.h <= 0) { startReveal(item, true); continue; }
-      const warm = top < vh * 1.4 && top + item.h > -vh;
-      if (warm !== item.warm) {
-        item.warm = warm;
-        item.el.classList.toggle('motion-warm', warm);
+  // Detecta as linhas tipográficas reais com Range, sem duplicar o texto nem
+  // importar fontes, imagens ou layout do projeto de referência. O i18n pode
+  // substituir o conteúdo normalmente; o próximo measure recompõe as máscaras.
+  function splitHeading(h) {
+    const el = h.el;
+    const source = el.textContent;
+    // Reaproveita o texto original quando o próprio mecanismo inseriu as linhas.
+    const original = h.lines.length && el.querySelector('.gv-reveal-line') ? h.source : source;
+    el.textContent = original;
+    h.source = original;
+    const node = el.firstChild;
+    const groups = [];
+    if (node && node.nodeType === 3 && original.trim()) {
+      const range = d.createRange();
+      for (const word of original.matchAll(/\S+\s*/gu)) {
+        range.setStart(node,word.index); range.setEnd(node,word.index+word[0].trimEnd().length);
+        const rect = range.getBoundingClientRect();
+        const last = groups[groups.length-1];
+        if (last && Math.abs(last.top-rect.top)<2) last.text += word[0];
+        else groups.push({top:rect.top,text:word[0]});
       }
-      if (top <= vh * .84) hits.push(item);
     }
-    hits.sort((a, b) => a.top - b.top).forEach((item, i) => {
-      item.delay = Math.min(i, 4) * 90;
-      item.state = 'queued';
-      // Separa a preparação e a entrada por um quadro para garantir a transição.
-      item.el.classList.remove('motion-prime');
+    if (!groups.length) groups.push({text:original});
+    const fragment = d.createDocumentFragment();
+    h.lines = groups.map(g=>{
+      const mask = d.createElement('span'), inner = d.createElement('span');
+      mask.className='gv-reveal-line'; inner.className='gv-reveal-line-inner';
+      inner.textContent=g.text;
+      mask.append(inner); fragment.append(mask);
+      return {el:inner,mask,top:0,height:0,p:null,painted:null,warm:false};
     });
-    firstRevealFrame = false;
+    el.replaceChildren(fragment);
   }
-
-  /* ───────── Galeria horizontal ───────── */
-  let galleryEnabled = false, galleryTravel = 1, galleryHeight = 0, lastGalleryP = -1, lastFocused = -1;
-  const dpr = () => win.devicePixelRatio || 1;
-
   function configureGallery() {
     if (!frame || !stage || !track) return;
     body.classList.add('motion-gallery-ready');
-    const travel = Math.max(1, track.scrollWidth - stage.clientWidth);
-    // Um pixel vertical corresponde a um pixel horizontal, também no toque.
-    const height = Math.ceil(stage.offsetHeight + travel);
-    galleryEnabled = true;
-    if (height === galleryHeight && travel === galleryTravel) return; // idempotente: não mexe no layout sem necessidade
-    galleryTravel = travel; galleryHeight = height;
-    frame.style.height = height + 'px';
-    lastGalleryP = -1; lastFocused = -1; lastY = -1;
-    panelFx.forEach(fx => { fx.key = null; });
+    const travel=Math.max(0,track.scrollWidth-stage.clientWidth);
+    const height=Math.ceil(stage.offsetHeight+travel);
+    if(frame.style.height!==height+'px')frame.style.height=height+'px';
+    if(geo.travel!==travel)lastGallery=null;
+    geo.travel=travel;
+    geo.sticky=parseFloat(getComputedStyle(stage).top)||0;
+    geo.galleryTop=GV.docTop(frame);
   }
-
-  function setGalleryProgress(p) {
-    const count = panels.length;
-    const focused = Math.round(p * (count - 1));
-    if (meter) meter.style.transform = 'scaleX(' + p.toFixed(4) + ')';
-    if (focused !== lastFocused) {
-      if (fraction) fraction.textContent = String(focused + 1).padStart(2, '0') + ' / ' + String(count).padStart(2, '0');
-      panels.forEach((panel, i) => panel.classList.toggle('motion-current-panel', i === focused));
-      lastFocused = focused;
-    }
-    // Profundidade: imagem (primeiro plano) corre mais que a trilha, texto menos, letra-fantasma menos ainda.
-    for (let i = 0; i < count; i++) {
-      const local = clamp(p * (count - 1) - i, -1, 1), fx = panelFx[i], key = Math.round(local * 400);
-      if (key === fx.key) continue;
-      fx.key = key;
-      if (fx.media) fx.media.style.translate = (-local * 38).toFixed(1) + 'px 0';
-      if (fx.copy) fx.copy.style.translate = (local * 16).toFixed(1) + 'px 0';
-      if (fx.ghost) fx.ghost.style.translate = (local * 70).toFixed(1) + 'px 0';
-    }
-  }
-
-  /* ───────── Geometria (medida uma vez) ───────── */
-  const M = { stickyTop: 86, hero: null, frameTop: 0, outro: null };
-  let lastY = -1, lastScrolled = null, heroP = -1, outroP = -1;
-
   function measure() {
+    const width=root.clientWidth;
+    if (rebuild || width!==lastWidth) {
+      headings.forEach(splitHeading);
+      lastWidth=width; rebuild=false;
+    }
     configureGallery();
-    M.stickyTop = stage ? (parseFloat(getComputedStyle(stage).top) || 0) : (header ? header.offsetHeight : 86);
-    M.hero = hero ? { top: GV.docTop(hero), h: hero.offsetHeight } : null;
-    M.frameTop = frame ? GV.docTop(frame) : 0;
-    M.outro = outro && outroArt ? { top: GV.docTop(outro), h: outro.offsetHeight } : null;
-    measureReveals();
-    lastY = -1;
+    geo.vh=w.innerHeight;
+    geo.limit=Math.max(0,root.scrollHeight-root.clientHeight);
+    if(hero){geo.heroTop=GV.docTop(hero);geo.heroH=Math.max(1,hero.offsetHeight);}
+    if(outro){geo.outroTop=GV.docTop(outro);geo.outroH=Math.max(1,outro.offsetHeight);}
+    for (const item of blocks) {item.top=GV.docTop(item.el);item.height=item.el.offsetHeight;}
+    for (const h of headings) for (const item of h.lines) {item.top=GV.docTop(item.mask);item.height=item.mask.offsetHeight;}
+    for (const item of words) {
+      item.top=GV.docTop(item.el);item.height=item.el.offsetHeight;
+    }
+    // As mudanças de fonte/layout não reiniciam a animação nem escondem texto já lido.
   }
-
-  /* ───────── Quadro ───────── */
-  function render(t, y) {
-    const vh = win.innerHeight;
-    renderReveals(y, vh);
-    if (y === lastY) return;
-    lastY = y;
-
-    const scrolled = y > 26;
-    if (scrolled !== lastScrolled) { lastScrolled = scrolled; body.classList.toggle('scrolled', scrolled); }
-
-    if (M.hero && heroTitle) {
-      const p = clamp((y - M.hero.top) / Math.max(1, M.hero.h), 0, 1);
-      if (p !== heroP) {
-        heroP = p;
-        heroTitle.style.translate = '0 ' + (-43 * p).toFixed(1) + 'px';
-        heroTitle.style.opacity = (1 - .28 * p).toFixed(3);
-        if (heroField) heroField.style.translate = '0 ' + (34 * p).toFixed(1) + 'px';
-      }
-    }
-
-    if (galleryEnabled) {
-      const p = clamp((y + M.stickyTop - M.frameTop) / galleryTravel, 0, 1);
-      if (p !== lastGalleryP) {
-        lastGalleryP = p;
-        // Arredonda ao pixel físico: o texto não "ferve" e a trilha anda em sincronia com a página.
-        const x = Math.round(-galleryTravel * p * dpr()) / dpr();
-        track.style.transform = 'translate3d(' + x + 'px,0,0)';
-        setGalleryProgress(p);
-      }
-    }
-
-    if (M.outro) {
-      const top = M.outro.top - y;
-      if (top < vh && top + M.outro.h > 0) {
-        const p = clamp((vh - top) / (vh + M.outro.h), 0, 1);
-        if (Math.abs(p - outroP) > .0005) {
-          outroP = p;
-          outroArt.style.transform = 'translate3d(' + lerp(-46, 46, p).toFixed(1) + 'px,' + lerp(35, -35, p).toFixed(1) + 'px,0)';
-        }
-      }
-    }
-
+  function targetAt(item,y,from,to) {
+    // Na última seção, o fim do documento também deve revelar todo o conteúdo.
+    const end=Math.min(item.top-geo.vh*to,geo.limit);
+    const start=Math.min(item.top-geo.vh*from,end-Math.max(1,geo.vh*(from-to)));
+    return clamp((y-start)/Math.max(1,end-start));
   }
-
-  // Estado inicial síncrono (evita o piscar da grade de fallback) e registro no relógio único.
+  function paintItem(item,target,dt,line=false) {
+    if(item.p===null)item.p=target;
+    else item.p=smooth(item.p,target,dt,105);
+    const p=ease(item.p);
+    const moving=item.p!==target;
+    if (moving!==item.warm){item.warm=moving;item.el.classList.toggle('gv-scrub-warm',moving);}
+    if (p===item.painted)return;
+    item.painted=p;
+    if(line){
+      item.el.style.transform=p===1?'none':`translate3d(0,${((1-p)*112).toFixed(2)}%,0)`;
+    }else{
+      item.el.style.opacity=p===1?'':p.toFixed(3);
+      item.el.style.translate=p===1?'none':`0 ${px(56*(1-p))}`;
+    }
+  }
+  function drawReveals(y,dt) {
+    const focus=d.activeElement;
+    for(const item of blocks){
+      const focused=focus && focus!==body && item.el.contains(focus);
+      const target=focused?1:targetAt(item,y,.96,.67);
+      if(focused)item.p=1;
+      paintItem(item,target,dt);
+    }
+    for(const h of headings)for(const item of h.lines)paintItem(item,targetAt(item,y,.97,.65),dt,true);
+    for(const item of words){
+      const target=targetAt(item,y,.98,.60);
+      item.p=item.p===null?target:smooth(item.p,target,dt,140);
+      const drift=clamp((geo.vh-item.top+y)/(geo.vh+item.height));
+      const p=ease(item.p), opacity=(.092*p).toFixed(4);
+      const transform=`translate3d(-50%,${px(44*(1-p)+22-50*drift)},0)`;
+      const key=opacity+transform;
+      if(item.painted!==key){item.painted=key;item.el.style.opacity=opacity;item.el.style.transform=transform;}
+    }
+  }
+  function drawGallery(y,dt) {
+    if(!track||!geo.travel)return;
+    const target=clamp((y+geo.sticky-geo.galleryTop)/geo.travel);
+    // A trilha segue exatamente a posição de scroll (sem uma segunda inércia
+    // disputando o sticky). A profundidade interna tem interpolação própria.
+    if(target!==lastGallery){
+      lastGallery=target;
+      track.style.transform=`translate3d(${px(-geo.travel*target)},0,0)`;
+      if(meter)meter.style.transform=`scaleX(${target.toFixed(4)})`;
+      const focused=Math.round(target*(panels.length-1));
+      if(focused!==lastFocused){
+        lastFocused=focused;
+        if(fraction)fraction.textContent=`${String(focused+1).padStart(2,'0')} / ${String(panels.length).padStart(2,'0')}`;
+      }
+    }
+    const inside=y+geo.sticky>=geo.galleryTop-geo.vh && y+geo.sticky<=geo.galleryTop+geo.travel+geo.vh;
+    for(let i=0;i<panels.length;i++){
+      const fx=panels[i], local=Math.max(-1,Math.min(1,target*(panels.length-1)-i));
+      const next=fx.last===null||!inside?local:smooth(fx.last,local,dt,65);
+      // Só os painéis próximos são promovidos; o efeito existe em todos eles.
+      const warm=inside && Math.abs(target*(panels.length-1)-i)<1.15;
+      if(warm!==fx.warm){fx.warm=warm;fx.el.classList.toggle('gv-panel-warm',warm);}
+      if(next===fx.last)continue;fx.last=next;
+      if(fx.media)fx.media.style.translate=`${px(-next*38)} 0`;
+      if(fx.copy)fx.copy.style.translate=`${px(next*16)} 0`;
+      if(fx.ghost)fx.ghost.style.translate=`${px(next*70)} 0`;
+    }
+  }
+  function render(t,y){
+    const dt=lastTime?Math.min(64,Math.max(1,t-lastTime)):16.67;lastTime=t;
+    drawGallery(y,dt);
+    drawReveals(y,dt);
+    const scrolled=y>26;
+    if(scrolled!==lastHeader){lastHeader=scrolled;body.classList.toggle('scrolled',scrolled);}
+    if(hero&&heroTitle){
+      const p=clamp((y-geo.heroTop)/geo.heroH);
+      if(p!==lastHero){lastHero=p;heroTitle.style.translate=`0 ${px(-43*p)}`;heroTitle.style.opacity=(1-.28*p).toFixed(3);if(heroField)heroField.style.translate=`0 ${px(34*p)}`;}
+    }
+    if(outro&&outroArt){
+      const p=clamp((geo.vh-geo.outroTop+y)/(geo.vh+geo.outroH));
+      if(p!==lastOutro){lastOutro=p;outroArt.style.transform=`translate3d(${px(lerp(-46,46,p))},${px(lerp(35,-35,p))},0)`;}
+    }
+  }
+  // A abertura permanece uma sequência própria. Os demais efeitos são reversíveis.
+  function intro(){root.classList.remove('gv-pre');body.classList.add('motion-intro-running');setTimeout(()=>body.classList.add('motion-intro-finished'),2200);}
+  const fonts=d.fonts?.ready||Promise.resolve();
+  Promise.race([fonts,new Promise(r=>setTimeout(r,1200))]).then(()=>requestAnimationFrame(intro));
+  fonts.then(()=>{rebuild=true;GV.invalidate();});
+  d.addEventListener('gv:language',()=>{rebuild=true;GV.invalidate();});
+  w.addEventListener('pageshow',()=>{lastTime=0;GV.invalidate();});
   configureGallery();
-  configureReveals();
-  GV.onMeasure(measure);
-  GV.onFrame(render);
-
-  // Pré-decodifica as prévias (2000×1250): o primeiro deslize da galeria não paga o custo de decodificação.
-  const idle = win.requestIdleCallback || (fn => setTimeout(fn, 500));
-  win.addEventListener('load', () => idle(() => {
-    d.querySelectorAll('.gallery-media img').forEach(img => { if (img.decode) img.decode().catch(() => {}); });
-  }), { once: true });
+  // Síncrono: define o primeiro estado antes de o visitante ver a página.
+  measure();render(performance.now(),w.scrollY);
+  GV.onMeasure(measure);GV.onFrame(render);
+  // Decodifica uma prévia de cada vez, fora da animação de rolagem.
+  const idle=w.requestIdleCallback|| (fn=>setTimeout(fn,150));
+  const decode=imgs=>{const img=imgs.shift();if(!img)return;const next=()=>idle(()=>decode(imgs));if(img.decode)img.decode().catch(()=>{}).then(next);else next();};
+  if(d.readyState==='complete')idle(()=>decode($$('.gallery-media img')));
+  else w.addEventListener('load',()=>idle(()=>decode($$('.gallery-media img'))),{once:true});
 })();

@@ -68,16 +68,12 @@ body.motion-intro-running .hero-spine{animation:gvFade 1.2s .5s ease backwards}
 
 /* v39 — Hero scroll-linked: o JS escreve translate/opacity direto no h1 e no campo (sem custom property no .hero). */
 .hero-content h1,.hero-mark-field{will-change:transform}
-/* Section choreography is applied only to content below the initial viewport. */
-.motion-reveal{opacity:0;transform:translate3d(0,56px,0);transition:opacity 1s var(--gv-ease),transform 1.35s var(--gv-ease)}
-.motion-reveal.motion-warm{will-change:opacity,transform}
-.motion-reveal.motion-in-view{opacity:1;transform:translate3d(0,0,0)}
-.motion-reveal.motion-prime{transition:none!important}
-.motion-reveal.motion-done{transform:none;transition:none;will-change:auto}
-/* O destaque do passo atual e o reveal compartilham o mesmo elemento: a lista de transições precisa conter ambos. */
-.method-steps details.motion-reveal{transition:opacity 1s var(--gv-ease),transform 1.35s var(--gv-ease),padding-left .5s ease,border-color .5s ease}
-.method-steps details.motion-reveal.motion-prime{transition:none!important}
-.method-steps details.motion-reveal.motion-done{transition:padding-left .5s ease,border-color .5s ease}
+/* Animações scrub: as máscaras preservam a métrica do texto e não usam
+   transições CSS concorrentes. O relógio GV controla o progresso nos dois sentidos. */
+.gv-reveal-line{display:block;overflow:hidden;overflow:clip;overflow-clip-margin:.08em;white-space:nowrap}
+.gv-reveal-line-inner{display:block}
+.gv-scrub-warm{will-change:transform,translate,opacity}
+.gallery-panel.gv-panel-warm .gallery-media,.gallery-panel.gv-panel-warm .gallery-copy-bottom,.gallery-panel.gv-panel-warm .gallery-initial{will-change:translate}
 /* Acordeão animado (js/script.js): o + gira com o estado, não só no fim da animação. */
 .method-steps .plus{display:block;transition:transform .6s var(--gv-ease)}
 .method-steps details[data-state="open"] .plus{transform:rotate(45deg)}
@@ -130,7 +126,7 @@ body.scrolled .site-header::after{opacity:1}
   .motion-gallery-header,.motion-gallery-footer{min-height:35px}
 }
 
-/* Camadas de composição e estilos específicos para interação por toque. */
+/* Estilos de interação por toque. */
 .gallery-meter span{width:100%!important;transform:scaleX(0);transform-origin:left center;transition:none;will-change:transform}
 @media (hover:none), (pointer:coarse) {
   .gallery-track{will-change:transform;}
@@ -456,5 +452,4 @@ body.scrolled .site-header::after{opacity:1}
   .gallery-panel .gallery-visit .external-arrow {width:17px;height:17px;flex-basis:17px}
 }
 
-/* v39 — Profundidade da galeria: imagem, texto e letra-fantasma deslizam em velocidades diferentes. */
-.gallery-media,.gallery-copy-bottom,.gallery-initial{will-change:translate}
+
