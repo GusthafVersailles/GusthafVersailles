@@ -222,9 +222,6 @@
  .editorial-metadata{font-size:11px}
  .method .project-scope li{font-size:14px}
 }
-@media(prefers-reduced-motion:reduce){
- .editorial-opening .editorial-word,.editorial-opening .editorial-word.is-in-view{opacity:.092;transform:translate3d(-50%,0,0)!important;transition:none}
-}
 
 
 /* V32 — RESTAURAÇÃO DA IDENTIDADE ORIGINAL.

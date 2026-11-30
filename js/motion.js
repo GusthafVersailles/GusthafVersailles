@@ -11,16 +11,12 @@
 (() => {
   'use strict';
   const d = document, win = window, body = d.body, root = d.documentElement, GV = win.GV;
-  const reduce = win.matchMedia('(prefers-reduced-motion: reduce)');
   const touch = win.matchMedia('(pointer: coarse)');
   const narrow = win.matchMedia('(max-width: 700px)');
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
   const lerp = (a, b, t) => a + (b - a) * t;
-  const motionEnabled = !reduce.matches;
-
-  root.classList.toggle('motion-reduced', !motionEnabled);
   body.classList.add('motion-js');
-  if (!motionEnabled || !GV) { root.classList.remove('gv-pre'); return; }
+  if (!GV) { root.classList.remove('gv-pre'); return; }
 
   const header = d.querySelector('.site-header');
   const frame = d.getElementById('motion-gallery-frame');
@@ -241,7 +237,6 @@
   GV.onMeasure(measure);
   GV.onFrame(render);
   touch.addEventListener && touch.addEventListener('change', () => { galleryHeight = 0; GV.invalidate(); });
-  if (reduce.addEventListener) reduce.addEventListener('change', () => win.location.reload());
 
   // Pré-decodifica as prévias (2000×1250): o primeiro deslize da galeria não paga o custo de decodificação.
   const idle = win.requestIdleCallback || (fn => setTimeout(fn, 500));

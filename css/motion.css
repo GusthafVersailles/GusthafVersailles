@@ -88,7 +88,6 @@ body.scrolled .site-header{background:rgba(239,230,217,.92)}
 body.scrolled .site-header::after{opacity:1}
 @media(max-width:999px){.method-intro{position:static}.gallery-panel{width:100vw}}
 @media(max-width:700px){.motion-reveal{transform:translate3d(0,34px,0)}.site-header{z-index:100}}
-@media(prefers-reduced-motion:reduce){.motion-gallery-frame{display:none!important}.works-fallback{display:block!important}.motion-reveal{opacity:1!important;transform:none!important;clip-path:none!important;transition:none!important}.hero *{animation:none!important;translate:none!important}.gallery-track,.gallery-media img,.statement-aside img,.outro-graphic{transform:none!important;will-change:auto!important}}
 
 /* v7 same scroll choreography on mobile + desktop */
 @media(max-width:999px){
@@ -130,7 +129,6 @@ body.scrolled .site-header::after{opacity:1}
   .gallery-panel-id{font-size:8px}
   .motion-gallery-header,.motion-gallery-footer{min-height:35px}
 }
-@media(prefers-reduced-motion:reduce){}
 
 /* Arquivo Vivo v10 — fast touch rendering; same sections, lighter compositing. */
 .gallery-meter span{width:100%!important;transform:scaleX(0);transform-origin:left center;transition:none;will-change:transform}
@@ -178,11 +176,6 @@ body.scrolled .site-header::after{opacity:1}
 .motion-gallery-header { justify-content:flex-end; }
 .motion-gallery-footer { justify-content:center; }
 
-/* v39 — o reveal do Sobre no mobile usa as mesmas regras base (.motion-prime evita o fade-out no carregamento). */
-@media (prefers-reduced-motion:reduce){
-  .statement .motion-reveal{opacity:1!important;transform:none!important;clip-path:none!important;transition:none!important}
-}
-
 /* v19 — Prévia integral. Todas as imagens do acervo têm proporção 8:5.
    "cover" e o zoom/parallax de 110% cortavam informação importante das interfaces.
    A galeria continua rolando horizontalmente, mas cada preview é exibido inteiro. */
@@ -215,10 +208,6 @@ body.scrolled .site-header::after{opacity:1}
     overflow:hidden;
   }
   .gallery-media img { object-fit:contain; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .works-fallback .work-art {background:#160e14;}
-  .works-fallback .work-art img {object-fit:contain;object-position:center;transform:none!important;}
 }
 /* v19 — a moldura assume a proporção real da captura em vez de esticá-la. */
 .gallery-media {aspect-ratio:8 / 5;height:auto;max-height:100%;width:100%;}
@@ -379,9 +368,6 @@ body.scrolled .site-header::after{opacity:1}
   .gallery-copy p{font-size:12px}
   .gallery-media{max-height:39svh}
 }
-@media (prefers-reduced-motion:reduce) {
-  .works-fallback h3 br {display:none}
-}
 /* Ajuste final de escala: nomes presentes, mas sem quebrar linhas. */
 @media (min-width:1101px) {
  .gallery-copy h3 {font-size:clamp(62px,5.45vw,86px)}
@@ -446,9 +432,6 @@ body.scrolled .site-header::after{opacity:1}
   .gallery-panel .gallery-media {padding:5px;box-shadow:0 0 0 3px rgba(239,223,214,.045),0 10px 26px rgba(10,2,6,.12);}
   .gallery-panel.panel-fontpair .gallery-media {box-shadow:0 0 0 3px rgba(49,20,33,.045),0 10px 26px rgba(49,20,33,.10);}
   .gallery-panel .gallery-media:after {inset:5px;}
-}
-@media (prefers-reduced-motion:reduce) {
-  .gallery-initial {transform:none!important;}
 }
 /* Manter o palco exatamente na largura do viewport no mobile. */
 @media (max-width:700px) {

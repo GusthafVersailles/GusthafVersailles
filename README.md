@@ -25,7 +25,7 @@ O preview simples via `file://` também pode funcionar, mas um servidor local re
 ### Rolagem e animação (v39)
 Um único `requestAnimationFrame` (`js/engine.js`) comanda a rolagem **e** toda a coreografia, sempre na mesma ordem: o Lenis avança → medições (só se algo mudou de tamanho) → animações. Nenhuma animação lê layout por quadro.
 
-- **Motores:** Lenis oficial 1.3.27 via CDN (pré-carregado no `<head>`) → fallback local suave se o Lenis não carregar → rolagem nativa em touch e com "reduzir movimento".
+- **Motores:** Lenis oficial 1.3.27 via CDN (pré-carregado no `<head>`) → fallback local suave se o Lenis não carregar → rolagem nativa no toque. A mesma coreografia mobile é mantida independentemente da preferência de movimento do sistema.
 - **Ajuste fino da sensação de rolagem:** objeto `CONFIG` no topo de `js/engine.js` (`lerp`, `wheelMultiplier`, duração dos saltos de âncora).
 - **Offline / gravação:** execute `bash tools/install-lenis.command` uma vez (precisa de internet na instalação). Depois disso o Lenis é servido localmente, sem depender de CDN.
 - **Diagnóstico:** abra com `?gvperf=1`. O painel mostra FPS, long tasks e o custo de JavaScript por quadro. `document.documentElement.dataset.motionEngine` deve ser `lenis` no desktop.

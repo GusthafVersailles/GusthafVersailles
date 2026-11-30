@@ -7,7 +7,6 @@
  const chapters=[...document.querySelectorAll('[data-editorial-chapter]')];
  if(!chapters.length)return;
  const GV=window.GV;
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const coarse=matchMedia('(pointer: coarse)');
  const getLanguage=()=>document.documentElement.lang.toLowerCase().startsWith('en')?'en':'pt';
  const words=chapters.map(c=>c.querySelector('.editorial-word')).filter(Boolean);
@@ -44,7 +43,7 @@
  }
 
  // Deriva vertical da palavra gigante (desktop). No toque a palavra fica estática.
- if(GV && !reduced.matches){
+ if(GV){
    const geo=chapters.map(chapter=>({chapter,word:chapter.querySelector('.editorial-word'),top:0,h:0,last:null}));
    GV.onMeasure(()=>{for(const g of geo){g.top=GV.docTop(g.chapter);g.h=g.chapter.offsetHeight;g.last=null}});
    GV.onFrame((t,y)=>{
@@ -61,7 +60,7 @@
    });
  }
 
- if('IntersectionObserver' in window && !reduced.matches){
+ if('IntersectionObserver' in window){
    const observer=new IntersectionObserver(entries=>{
      for(const entry of entries){
        if(entry.isIntersecting){entry.target.classList.add('is-in-view');observer.unobserve(entry.target)}

@@ -8,7 +8,7 @@
  * Assim a animação nunca fica um quadro atrás da rolagem e nenhum assinante lê layout por quadro.
  *
  * Motores: Lenis oficial (desktop) → fallback local suave (se o Lenis não carregar)
- *          → rolagem nativa (touch e "reduzir movimento").
+ *          → rolagem nativa no toque.
  *
  * API: GV.onFrame(fn(t,y))  GV.onMeasure(fn(info))  GV.invalidate()
  *      GV.scrollTo(alvo,{offset,duration})  GV.docTop(el)  GV.limit()  GV.engine()  GV.stats
@@ -17,7 +17,6 @@
   'use strict';
   if (window.GV) return;
   const win = window, doc = document, root = doc.documentElement;
-  const reduced = win.matchMedia('(prefers-reduced-motion: reduce)');
   const coarse = win.matchMedia('(pointer: coarse)');
   const LENIS_URL = 'https://cdn.jsdelivr.net/npm/lenis@1.3.27/dist/lenis.min.js';
 
@@ -194,13 +193,12 @@
   }
   async function select() {
     const ticket = ++generation;
-    if (reduced.matches) { setEngine(makeLocal(false), 'reduced'); return; }
     if (coarse.matches) { setEngine(makeLocal(false), 'native-touch'); return; } // inércia nativa do toque é a melhor
     if (lenisReady()) { setEngine(makeLenis(), 'lenis'); console.info('[GV] Lenis ativo'); return; }
     setEngine(makeLocal(true), 'local-smooth'); // já desliza enquanto o Lenis carrega
     try {
       const source = await loadLenis();
-      if (ticket !== generation || reduced.matches || coarse.matches) return;
+      if (ticket !== generation || coarse.matches) return;
       setEngine(makeLenis(), 'lenis');
       console.info('[GV] Lenis ativo via', source);
     } catch (e) { /* permanece no fallback local */ }
@@ -213,7 +211,7 @@
     const limit = maxScroll || Math.max(0, root.scrollHeight - root.clientHeight);
     const to = clamp(y + (opts.offset || 0), 0, limit);
     const dist = Math.abs(to - win.scrollY);
-    if (reduced.matches || opts.immediate || dist < 2 || !engine) {
+    if (opts.immediate || dist < 2 || !engine) {
       win.scrollTo({ left: 0, top: to, behavior: 'instant' });
       if (engine && engine.kind === 'lenis') engine.inst.scrollTo(to, { immediate: true, force: true });
       return;
@@ -245,7 +243,6 @@
   doc.addEventListener('gv:language', invalidate);
   if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(invalidate);
   if ('ResizeObserver' in win) new ResizeObserver(invalidate).observe(doc.body);
-  reduced.addEventListener && reduced.addEventListener('change', select);
   coarse.addEventListener && coarse.addEventListener('change', select);
 
   win.GV = {
