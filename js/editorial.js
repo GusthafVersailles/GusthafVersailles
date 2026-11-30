@@ -7,7 +7,6 @@
  const chapters=[...document.querySelectorAll('[data-editorial-chapter]')];
  if(!chapters.length)return;
  const GV=window.GV;
- const coarse=matchMedia('(pointer: coarse)');
  const getLanguage=()=>document.documentElement.lang.toLowerCase().startsWith('en')?'en':'pt';
  const words=chapters.map(c=>c.querySelector('.editorial-word')).filter(Boolean);
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -42,12 +41,11 @@
    queueFit();
  }
 
- // Deriva vertical da palavra gigante (desktop). No toque a palavra fica estática.
+ // Deriva vertical da palavra gigante em todos os dispositivos.
  if(GV){
    const geo=chapters.map(chapter=>({chapter,word:chapter.querySelector('.editorial-word'),top:0,h:0,last:null}));
    GV.onMeasure(()=>{for(const g of geo){g.top=GV.docTop(g.chapter);g.h=g.chapter.offsetHeight;g.last=null}});
    GV.onFrame((t,y)=>{
-     if(coarse.matches)return;
      const vh=innerHeight;
      for(const g of geo){
        if(!g.word)continue;

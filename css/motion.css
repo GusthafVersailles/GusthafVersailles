@@ -87,7 +87,7 @@ body.scrolled .site-header{background:rgba(239,230,217,.92)}
 .site-header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;pointer-events:none;box-shadow:0 10px 24px rgba(42,14,25,.06);opacity:0;transition:opacity .5s ease;will-change:opacity}
 body.scrolled .site-header::after{opacity:1}
 @media(max-width:999px){.method-intro{position:static}.gallery-panel{width:100vw}}
-@media(max-width:700px){.motion-reveal{transform:translate3d(0,34px,0)}.site-header{z-index:100}}
+@media(max-width:700px){.site-header{z-index:100}}
 
 /* v7 same scroll choreography on mobile + desktop */
 @media(max-width:999px){
@@ -130,13 +130,12 @@ body.scrolled .site-header::after{opacity:1}
   .motion-gallery-header,.motion-gallery-footer{min-height:35px}
 }
 
-/* Arquivo Vivo v10 — fast touch rendering; same sections, lighter compositing. */
+/* Camadas de composição e estilos específicos para interação por toque. */
 .gallery-meter span{width:100%!important;transform:scaleX(0);transform-origin:left center;transition:none;will-change:transform}
 @media (hover:none), (pointer:coarse) {
   .gallery-track{will-change:transform;}
   .gallery-media{box-shadow:none;}
   .gallery-media img{transform:none!important;filter:none!important;transition:none!important;will-change:auto!important;}
-  .gallery-copy-bottom,.gallery-initial{transform:none!important;}
   .site-header{backdrop-filter:none;-webkit-backdrop-filter:none;}
   .statement-aside img,.outro-graphic{will-change:auto;}
 }
@@ -458,6 +457,4 @@ body.scrolled .site-header::after{opacity:1}
 }
 
 /* v39 — Profundidade da galeria: imagem, texto e letra-fantasma deslizam em velocidades diferentes. */
-@media (hover:hover) and (pointer:fine){
-  .gallery-media,.gallery-copy-bottom,.gallery-initial{will-change:transform}
-}
+.gallery-media,.gallery-copy-bottom,.gallery-initial{will-change:translate}

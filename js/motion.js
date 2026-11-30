@@ -11,8 +11,6 @@
 (() => {
   'use strict';
   const d = document, win = window, body = d.body, root = d.documentElement, GV = win.GV;
-  const touch = win.matchMedia('(pointer: coarse)');
-  const narrow = win.matchMedia('(max-width: 700px)');
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   body.classList.add('motion-js');
@@ -36,7 +34,6 @@
   const heroField = d.querySelector('.hero-mark-field');
   const outro = d.querySelector('.outro');
   const outroArt = d.querySelector('.outro-graphic');
-  const aboutSection = d.getElementById('sobre');
 
   /* ───────── Abertura ─────────
      Só começa quando as fontes estão prontas (ou após 1,2 s): sem troca de fonte no meio da animação.
@@ -59,28 +56,24 @@
   const REVEAL = '.section-masthead, .work-annotation, .work-pair-item, .method-intro, .method-steps details, ' +
     '.outro-meta, .outro-center > p, .outro-center > h2, ' +
     '.statement-top > span, .statement-body h2, .statement-aside, .statement-bottom';
-  // O link de contato nunca fica escondido atrás de reveals aninhados: só o texto ao redor anima.
-  function isAbout(el) { return aboutSection && aboutSection.contains(el); }
-  // Em telas estreitas Hero/Sobre mudam de altura durante o carregamento de fontes/imagens:
-  // só revelamos o Sobre depois de rolagem real do usuário.
-  function canReveal(el) {
-    if (!isAbout(el) || !narrow.matches) return true;
-    const vh = win.innerHeight;
-    return win.scrollY > 30 && aboutSection.getBoundingClientRect().top < vh * .78 && el.getBoundingClientRect().top < vh * .84;
-  }
-  let revealObserver = null, warmObserver = null, lastPoll = 0;
-  const revealItems = new Set();
+  // Entrada única para desktop e toque. As posições são medidas junto à galeria,
+  // sem getBoundingClientRect durante a rolagem nem espera de um polling.
+  const revealItems = [];
+  let firstRevealFrame = true;
 
   function finishReveal(el) {
     el.classList.add('motion-done');
-    el.classList.remove('motion-warm');
+    el.classList.remove('motion-warm', 'motion-prime');
     el.style.transitionDelay = '';
   }
-  function setVisible(el, delay, instant) {
-    revealItems.delete(el);
-    if (warmObserver) warmObserver.unobserve(el);
-    el.classList.remove('motion-prime');
-    if (instant) { el.classList.add('motion-prime', 'motion-in-view'); finishReveal(el); return; }
+  function startReveal(item, instant = false) {
+    const { el, delay } = item;
+    item.state = 'done';
+    if (instant) {
+      el.classList.add('motion-in-view');
+      finishReveal(el);
+      return;
+    }
     if (delay) el.style.transitionDelay = delay + 'ms';
     el.classList.add('motion-in-view');
     let timer = 0;
@@ -91,64 +84,58 @@
       finishReveal(el);
     };
     el.addEventListener('transitionend', done);
-    timer = setTimeout(done, (delay || 0) + 2000);
-  }
-  function revealBatch(els) {
-    // Escalonamento: elementos que entram juntos aparecem em sequência, de cima para baixo.
-    els.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
-      .forEach((el, i) => { setVisible(el, Math.min(i, 4) * 90); if (revealObserver) revealObserver.unobserve(el); });
+    timer = setTimeout(done, delay + 2000);
   }
   function configureReveals() {
-    if (revealObserver) revealObserver.disconnect();
-    if (warmObserver) warmObserver.disconnect();
-    [...revealItems].forEach(el => setVisible(el, 0));
-    if (!('IntersectionObserver' in win)) return;
-    revealObserver = new IntersectionObserver(entries => {
-      const hits = entries.filter(e => e.isIntersecting && canReveal(e.target)).map(e => e.target);
-      if (hits.length) revealBatch(hits);
-    }, { threshold: 0.01, rootMargin: '0px 0px -16% 0px' });
-    // Promove a camada só quando o elemento está prestes a entrar (will-change em tudo desperdiça memória de GPU).
-    warmObserver = new IntersectionObserver(entries => {
-      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('motion-warm'); warmObserver.unobserve(e.target); }
-    }, { rootMargin: '0px 0px 90% 0px' });
-    d.querySelectorAll(REVEAL).forEach(el => {
-      const rect = el.getBoundingClientRect();
-      if (rect.bottom <= 0) { el.classList.add('motion-reveal'); setVisible(el, 0, true); return; } // já rolado (ex.: bfcache)
-      // motion-prime: aplica o estado oculto SEM transição (evita fade-out visível no carregamento).
+    for (const el of d.querySelectorAll(REVEAL)) {
+      if (!el.getClientRects().length) continue;
       el.classList.add('motion-reveal', 'motion-prime');
-      el.classList.remove('motion-in-view', 'motion-done');
-      revealItems.add(el);
-      revealObserver.observe(el);
-      warmObserver.observe(el);
+      revealItems.push({ el, top: 0, h: 0, state: 'waiting', delay: 0, warm: false });
+    }
+  }
+  function measureReveals() {
+    for (const item of revealItems) {
+      if (item.state === 'done') continue;
+      item.top = GV.docTop(item.el);
+      item.h = item.el.offsetHeight;
+    }
+  }
+  function renderReveals(y, vh) {
+    const hits = [];
+    for (const item of revealItems) {
+      if (item.state === 'done') continue;
+      if (item.state === 'queued') { startReveal(item); continue; }
+      const top = item.top - y;
+      if (firstRevealFrame && top + item.h <= 0) { startReveal(item, true); continue; }
+      const warm = top < vh * 1.4 && top + item.h > -vh;
+      if (warm !== item.warm) {
+        item.warm = warm;
+        item.el.classList.toggle('motion-warm', warm);
+      }
+      if (top <= vh * .84) hits.push(item);
+    }
+    hits.sort((a, b) => a.top - b.top).forEach((item, i) => {
+      item.delay = Math.min(i, 4) * 90;
+      item.state = 'queued';
+      // Separa a preparação e a entrada por um quadro para garantir a transição.
+      item.el.classList.remove('motion-prime');
     });
+    firstRevealFrame = false;
   }
-  // Rede de segurança de baixa frequência (4×/s) para o caso de o IntersectionObserver não reavaliar
-  // (ex.: canReveal() recusou no mobile). Antes isso rodava em TODO quadro.
-  function pollReveals() {
-    const trigger = win.innerHeight * .82, hits = [];
-    for (const el of revealItems) if (el.getBoundingClientRect().top <= trigger && canReveal(el)) hits.push(el);
-    if (hits.length) revealBatch(hits);
-  }
-  configureReveals();
-  narrow.addEventListener && narrow.addEventListener('change', configureReveals);
-  win.addEventListener('pageshow', () => {
-    revealItems.forEach(el => { if (el.getBoundingClientRect().bottom < 0) setVisible(el, 0, true); });
-  });
 
   /* ───────── Galeria horizontal ───────── */
-  let galleryEnabled = false, galleryTravel = 1, galleryDist = 1, galleryHeight = 0, lastGalleryP = -1, lastFocused = -1;
+  let galleryEnabled = false, galleryTravel = 1, galleryHeight = 0, lastGalleryP = -1, lastFocused = -1;
   const dpr = () => win.devicePixelRatio || 1;
 
   function configureGallery() {
     if (!frame || !stage || !track) return;
     body.classList.add('motion-gallery-ready');
     const travel = Math.max(1, track.scrollWidth - stage.clientWidth);
-    // No mobile a distância vertical é menor: evita a sensação de "preso/pesado".
-    const dist = Math.max(1, travel * (touch.matches ? 0.64 : 1));
-    const height = Math.ceil(stage.offsetHeight + dist);
+    // Um pixel vertical corresponde a um pixel horizontal, também no toque.
+    const height = Math.ceil(stage.offsetHeight + travel);
     galleryEnabled = true;
     if (height === galleryHeight && travel === galleryTravel) return; // idempotente: não mexe no layout sem necessidade
-    galleryTravel = travel; galleryDist = dist; galleryHeight = height;
+    galleryTravel = travel; galleryHeight = height;
     frame.style.height = height + 'px';
     lastGalleryP = -1; lastFocused = -1; lastY = -1;
     panelFx.forEach(fx => { fx.key = null; });
@@ -163,7 +150,6 @@
       panels.forEach((panel, i) => panel.classList.toggle('motion-current-panel', i === focused));
       lastFocused = focused;
     }
-    if (touch.matches) return; // no toque o próprio deslize já é a coreografia
     // Profundidade: imagem (primeiro plano) corre mais que a trilha, texto menos, letra-fantasma menos ainda.
     for (let i = 0; i < count; i++) {
       const local = clamp(p * (count - 1) - i, -1, 1), fx = panelFx[i], key = Math.round(local * 400);
@@ -176,24 +162,25 @@
   }
 
   /* ───────── Geometria (medida uma vez) ───────── */
-  const M = { headerH: 86, hero: null, frameTop: 0, outro: null };
+  const M = { stickyTop: 86, hero: null, frameTop: 0, outro: null };
   let lastY = -1, lastScrolled = null, heroP = -1, outroP = -1;
 
   function measure() {
     configureGallery();
-    M.headerH = header ? header.offsetHeight : 86;
+    M.stickyTop = stage ? (parseFloat(getComputedStyle(stage).top) || 0) : (header ? header.offsetHeight : 86);
     M.hero = hero ? { top: GV.docTop(hero), h: hero.offsetHeight } : null;
     M.frameTop = frame ? GV.docTop(frame) : 0;
     M.outro = outro && outroArt ? { top: GV.docTop(outro), h: outro.offsetHeight } : null;
+    measureReveals();
     lastY = -1;
   }
 
   /* ───────── Quadro ───────── */
   function render(t, y) {
-    if (revealItems.size && t - lastPoll > 250) { lastPoll = t; pollReveals(); }
+    const vh = win.innerHeight;
+    renderReveals(y, vh);
     if (y === lastY) return;
     lastY = y;
-    const vh = win.innerHeight;
 
     const scrolled = y > 26;
     if (scrolled !== lastScrolled) { lastScrolled = scrolled; body.classList.toggle('scrolled', scrolled); }
@@ -204,12 +191,12 @@
         heroP = p;
         heroTitle.style.translate = '0 ' + (-43 * p).toFixed(1) + 'px';
         heroTitle.style.opacity = (1 - .28 * p).toFixed(3);
-        if (heroField && !touch.matches) heroField.style.translate = '0 ' + (34 * p).toFixed(1) + 'px';
+        if (heroField) heroField.style.translate = '0 ' + (34 * p).toFixed(1) + 'px';
       }
     }
 
     if (galleryEnabled) {
-      const p = clamp((y + M.headerH - M.frameTop) / galleryDist, 0, 1);
+      const p = clamp((y + M.stickyTop - M.frameTop) / galleryTravel, 0, 1);
       if (p !== lastGalleryP) {
         lastGalleryP = p;
         // Arredonda ao pixel físico: o texto não "ferve" e a trilha anda em sincronia com a página.
@@ -234,9 +221,9 @@
 
   // Estado inicial síncrono (evita o piscar da grade de fallback) e registro no relógio único.
   configureGallery();
+  configureReveals();
   GV.onMeasure(measure);
   GV.onFrame(render);
-  touch.addEventListener && touch.addEventListener('change', () => { galleryHeight = 0; GV.invalidate(); });
 
   // Pré-decodifica as prévias (2000×1250): o primeiro deslize da galeria não paga o custo de decodificação.
   const idle = win.requestIdleCallback || (fn => setTimeout(fn, 500));
