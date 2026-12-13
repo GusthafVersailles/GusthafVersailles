@@ -73,18 +73,27 @@ window.GV_CONTENT = {
     "works": {
       "heading": "Ambientes digitais recentes com uma cadência visual premium.",
       "card1": {
+        "galleryIndex": "03 / FERRAMENTA TIPOGRÁFICA",
+        "fallbackIndex": "Nº 03 / FERRAMENTA",
+        "dossierIndex": "03 / ARQUIVO",
         "eyebrow": "Plataforma de exploração tipográfica",
         "copy": "Ferramenta criada para transformar textos comuns em variações visuais com caracteres unicode, facilitando a criação de nomes, bios e composições tipográficas para uso digital. O projeto foi pensado para oferecer exploração rápida de estilos, pré-visualização imediata e cópia prática.",
         "meta2": "UI / Front-end / Lógica de conversão",
         "button": "Ver case"
       },
       "card2": {
+        "galleryIndex": "02 / EXPERIMENTO TIPOGRÁFICO",
+        "fallbackIndex": "Nº 02 / EXPLORAÇÃO",
+        "dossierIndex": "02 / ARQUIVO",
         "eyebrow": "Ferramenta de análise tipográfica",
         "copy": "Uma ferramenta interativa criada para analisar e comparar combinações tipográficas em tempo real de interface. Permite testar hierarquia, ritmo visual e legibilidade diretamente em layouts simulados.",
         "meta2": "Interface / Experiência / UI",
         "button": "Ver case"
       },
       "card3": {
+        "galleryIndex": "01 / WEBSITE · DIREÇÃO VISUAL",
+        "fallbackIndex": "Nº 01, WEBSITE",
+        "dossierIndex": "01 / ARQUIVO",
         "eyebrow": "Página cinematográfica de alto padrão",
         "copy": "Um conceito focado em atmosfera, ritmo e profundidade emocional, usando movimento e ritmo visual para tornar a interação imersiva e memorável.",
         "meta2": "UI Design / Front-End / Sistema de Movimento",
@@ -118,6 +127,7 @@ window.GV_CONTENT = {
       "worksDeck": "Elegant Fonts · Font Pairing · Atelier Noir",
       "gallery": "GV / OBRAS",
       "galleryHint": "CONTINUE ROLANDO PARA EXPLORAR →",
+      "galleryArchive": "ACERVO / 2026",
       "viewProject": "Ver projeto",
       "aboutIndex": "01 - SOBRE",
       "aboutKicker": "PRÁTICA & FILOSOFIA",
@@ -204,18 +214,27 @@ window.GV_CONTENT = {
     "works": {
       "heading": "Recent digital environments with a premium visual cadence.",
       "card1": {
+        "galleryIndex": "03 / TYPOGRAPHIC TOOL",
+        "fallbackIndex": "NO. 03 / TOOL",
+        "dossierIndex": "03 / ARCHIVE",
         "eyebrow": "Typography exploration platform",
         "copy": "Tool created to transform common texts into visual variations with unicode characters, facilitating the creation of names, bios and typographic compositions for digital use. The project was designed to offer fast style exploration, immediate preview and practical copying.",
         "meta2": "UI / Front-end / Conversion logic",
         "button": "View Project"
       },
       "card2": {
+        "galleryIndex": "02 / TYPOGRAPHIC EXPERIMENT",
+        "fallbackIndex": "NO. 02 / EXPLORATION",
+        "dossierIndex": "02 / ARCHIVE",
         "eyebrow": "Typographic analysis tool",
         "copy": "An interactive tool created to analyze and compare real-time interface typographic combinations. Allows you to test hierarchy, visual rhythm and readability directly in simulated layouts.",
         "meta2": "Interface / Experience / UI",
         "button": "View Case"
       },
       "card3": {
+        "galleryIndex": "01 / WEBSITE · VISUAL DIRECTION",
+        "fallbackIndex": "NO. 01, WEBSITE",
+        "dossierIndex": "01 / ARCHIVE",
         "eyebrow": "High-end cinematic page",
         "copy": "A concept focused on atmosphere, pacing and emotional depth, using motion and visual rhythm to make the interaction feel immersive and memorable.",
         "meta2": "UI Design / Front-End / Motion System",
@@ -249,6 +268,7 @@ window.GV_CONTENT = {
       "worksDeck": "Elegant Fonts · Font Pairing · Atelier Noir",
       "gallery": "GV / WORKS",
       "galleryHint": "KEEP SCROLLING TO EXPLORE →",
+      "galleryArchive": "COLLECTION / 2026",
       "viewProject": "View project",
       "aboutIndex": "01 - ABOUT",
       "aboutKicker": "PRACTICE & PHILOSOPHY",
