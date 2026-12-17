@@ -1,4 +1,4 @@
-// Arquivo Vivo v39 — controles responsivos, acordeão animado e barra de progresso de leitura.
+// Gusthaf Versailles v39 — controles responsivos, acordeão animado e barra de progresso de leitura.
 (() => {
   const GV=window.GV;
   const menu=document.getElementById('menu-button'),nav=document.getElementById('site-nav');
